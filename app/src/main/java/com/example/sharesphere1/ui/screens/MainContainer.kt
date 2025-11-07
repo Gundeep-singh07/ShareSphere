@@ -82,6 +82,7 @@ fun MainContainer(
                         onNavigate = { currentRoute = it }
                     )
                     "community" -> CommunityScreen(
+                        mainRepository = mainRepository,
                         onNavigate = { currentRoute = it }
                     )
                     "messages" -> MessagesScreen(

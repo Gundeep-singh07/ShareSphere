@@ -2,9 +2,11 @@ package com.example.sharesphere1.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Announcement
@@ -15,238 +17,219 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.sharesphere1.data.local.database.entities.Announcement
+import com.example.sharesphere1.data.local.database.entities.Event
+import com.example.sharesphere1.data.repository.MainRepository
 import com.example.sharesphere1.ui.components.AppHeader
 import com.example.sharesphere1.ui.theme.*
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.background
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-
-data class CommunityEvent(
-    val icon: ImageVector,
-    val title: String,
-    val organizer: String,
-    val date: String,
-    val time: String,
-    val attendees: Int,
-    val description: String,
-    val color: Color,
-    val isJoined: Boolean = false
-)
 
 @Composable
 fun CommunityScreen(
+    mainRepository: MainRepository,
     onNavigate: (String) -> Unit = {}
 ) {
-    val events = remember {
-        listOf(
-            CommunityEvent(
-                Icons.Default.SelfImprovement,
-                "Morning Yoga",
-                "Lisa Johnson",
-                "Sat, Nov 9",
-                "9:00 AM",
-                12,
-                "Join us for a relaxing morning yoga session in Central Park",
-                GentleLavender,
-                isJoined = true
-            ),
-            CommunityEvent(
-                Icons.Default.Restaurant,
-                "Community BBQ",
-                "Mike Roberts",
-                "Sun, Nov 10",
-                "2:00 PM",
-                25,
-                "Bring your favorite dish and meet your neighbors!",
-                BlushPink
-            ),
-            CommunityEvent(
-                Icons.Default.Recycling,
-                "Neighborhood Cleanup",
-                "Green Team",
-                "Sat, Nov 16",
-                "10:00 AM",
-                18,
-                "Help keep our community clean and beautiful",
-                SoftMintGreen
-            ),
-            CommunityEvent(
-                Icons.Default.LocalLibrary,
-                "Book Club Meeting",
-                "Sarah Miller",
-                "Thu, Nov 14",
-                "7:00 PM",
-                8,
-                "Discussing 'The Great Gatsby' this month",
-                SkyBlue
-            ),
-            CommunityEvent(
-                Icons.Default.Sports,
-                "Basketball Tournament",
-                "Sports Club",
-                "Sun, Nov 17",
-                "3:00 PM",
-                32,
-                "3v3 tournament, all skill levels welcome!",
-                BlushPink
-            )
-        )
-    }
-
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableStateOf("Events") }
     val tabs = listOf("Events", "Announcements")
+
+    // Get data from database
+    val events by mainRepository.getAllEvents().collectAsState(initial = emptyList())
+    val announcements by mainRepository.getAllAnnouncements().collectAsState(initial = emptyList())
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(PureBlack)
             .statusBarsPadding()
     ) {
         AppHeader(
             title = "Community",
-            subtitle = "Stay connected with neighbors",
+            subtitle = "Connect with neighbors",
             showNotifications = true
         )
 
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            TabRow(
-                selectedTabIndex = selectedTab,
-                modifier = Modifier.background(SoftCharcoal),
-                containerColor = SoftCharcoal,
-                contentColor = WarmOffWhite,
-                indicator = { tabPositions ->
-                    if (selectedTab < tabPositions.size) {
-                        TabRowDefaults.SecondaryIndicator(
-                            Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color = GentleLavender
-                        )
-                    }
-                }
+            // Tab Row
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        text = {
-                            Text(
-                                text = title,
-                                fontWeight = if (selectedTab == index)
-                                    FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 15.sp
-                            )
-                        },
-                        selectedContentColor = GentleLavender,
-                        unselectedContentColor = WarmOffWhite.copy(alpha = 0.6f)
+                items(tabs) { tab ->
+                    val isSelected = selectedTab == tab
+                    val scale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.05f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "tab_scale"
                     )
+
+                    Surface(
+                        onClick = { selectedTab = tab },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) BlushPink.copy(alpha = 0.3f) else SoftCharcoal,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (tab == "Events") Icons.Default.Event else Icons.AutoMirrored.Filled.Announcement,
+                                contentDescription = null,
+                                tint = if (isSelected) BlushPink else WarmOffWhite.copy(alpha = 0.6f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = tab,
+                                fontSize = 15.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) WarmOffWhite else WarmOffWhite.copy(alpha = 0.7f)
+                            )
+                        }
+                    }
                 }
             }
 
             // Content
-            when (selectedTab) {
-                0 -> {
-                    // Events List
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        itemsIndexed(events) { index, event ->
-                            var isVisible by remember { mutableStateOf(false) }
-
-                            LaunchedEffect(Unit) {
-                                delay(index * 80L)
-                                isVisible = true
-                            }
-
-                            AnimatedVisibility(
-                                visible = isVisible,
-                                enter = slideInVertically(
-                                    initialOffsetY = { it / 2 },
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    )
-                                ) + fadeIn()
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(300),
+                label = "tab_content"
+            ) { tab ->
+                when (tab) {
+                    "Events" -> {
+                        if (events.isEmpty()) {
+                            EmptyState(
+                                icon = Icons.Default.Event,
+                                title = "No events yet",
+                                subtitle = "Create an event to get started"
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                EventCard(
-                                    event = event,
-                                    onClick = { /* Handle event click */ }
-                                )
+                                items(events) { event ->
+                                    var isVisible by remember { mutableStateOf(false) }
+
+                                    LaunchedEffect(Unit) {
+                                        delay(50L)
+                                        isVisible = true
+                                    }
+
+                                    AnimatedVisibility(
+                                        visible = isVisible,
+                                        enter = slideInVertically(
+                                            initialOffsetY = { it / 2 },
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMedium
+                                            )
+                                        ) + fadeIn()
+                                    ) {
+                                        EventCard(event = event)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-                1 -> {
-                    // Announcements
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Announcement,
-                                contentDescription = null,
-                                tint = GentleLavender.copy(alpha = 0.5f),
-                                modifier = Modifier.size(64.dp)
+                    "Announcements" -> {
+                        if (announcements.isEmpty()) {
+                            EmptyState(
+                                icon = Icons.AutoMirrored.Filled.Announcement,
+                                title = "No announcements yet",
+                                subtitle = "Post an announcement to share news"
                             )
-                            Text(
-                                "No announcements yet",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = WarmOffWhite.copy(alpha = 0.6f)
-                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(announcements) { announcement ->
+                                    var isVisible by remember { mutableStateOf(false) }
+
+                                    LaunchedEffect(Unit) {
+                                        delay(50L)
+                                        isVisible = true
+                                    }
+
+                                    AnimatedVisibility(
+                                        visible = isVisible,
+                                        enter = slideInVertically(
+                                            initialOffsetY = { it / 2 },
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMedium
+                                            )
+                                        ) + fadeIn()
+                                    ) {
+                                        AnnouncementCard(announcement = announcement)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
 
-    // FAB for creating event
+@Composable
+fun EmptyState(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp),
-        contentAlignment = Alignment.BottomEnd
+            .padding(40.dp),
+        contentAlignment = Alignment.Center
     ) {
-        FloatingActionButton(
-            onClick = { onNavigate("create_event") },
-            containerColor = BlushPink,
-            contentColor = SoftCharcoal,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 8.dp
-            )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                Icons.Default.Add,
-                contentDescription = "Create Event",
-                modifier = Modifier.size(28.dp)
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(80.dp),
+                tint = WarmOffWhite.copy(alpha = 0.3f)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = WarmOffWhite.copy(alpha = 0.7f)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = subtitle,
+                fontSize = 14.sp,
+                color = WarmOffWhite.copy(alpha = 0.5f),
+                textAlign = TextAlign.Center
             )
         }
     }
 }
 
 @Composable
-fun EventCard(
-    event: CommunityEvent,
-    onClick: () -> Unit
-) {
+fun EventCard(event: Event) {
     var isPressed by remember { mutableStateOf(false) }
-    var isJoined by remember { mutableStateOf(event.isJoined) }
-
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
@@ -260,189 +243,242 @@ fun EventCard(
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = SoftCharcoal
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 6.dp
+            defaultElevation = 4.dp
         ),
         onClick = {
             isPressed = true
-            onClick()
         }
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp)
+                .padding(16.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            // Header with gradient background
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            // Icon
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = BlushPink.copy(alpha = 0.2f),
+                modifier = Modifier.size(64.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.size(56.dp),
-                    color = event.color.copy(alpha = 0.2f)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Icon(
-                            imageVector = event.icon,
-                            contentDescription = event.title,
-                            tint = event.color,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Event,
+                        contentDescription = null,
+                        tint = BlushPink,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Content
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = event.title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WarmOffWhite
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                if (event.description.isNotEmpty()) {
+                    Text(
+                        text = event.description,
+                        fontSize = 14.sp,
+                        color = WarmOffWhite.copy(alpha = 0.7f),
+                        maxLines = 2
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                Spacer(modifier = Modifier.width(14.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = event.title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = WarmOffWhite
+                    Icon(
+                        Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = SoftMintGreen,
+                        modifier = Modifier.size(16.dp)
                     )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = event.location,
+                        fontSize = 13.sp,
+                        color = WarmOffWhite.copy(alpha = 0.8f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.CalendarToday,
+                        contentDescription = null,
+                        tint = SkyBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${event.date} at ${event.time}",
+                        fontSize = 13.sp,
+                        color = WarmOffWhite.copy(alpha = 0.8f)
+                    )
+                }
+
+                if (event.attendeesCount > 0) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Person,
+                            Icons.Default.People,
                             contentDescription = null,
-                            tint = event.color.copy(alpha = 0.8f),
-                            modifier = Modifier.size(14.dp)
+                            tint = GentleLavender,
+                            modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = event.organizer,
+                            text = "${event.attendeesCount} attending",
                             fontSize = 13.sp,
-                            color = WarmOffWhite.copy(alpha = 0.7f)
+                            color = WarmOffWhite.copy(alpha = 0.8f)
                         )
                     }
                 }
             }
+        }
+    }
 
-            Spacer(modifier = Modifier.height(14.dp))
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            delay(100)
+            isPressed = false
+        }
+    }
+}
 
-            // Description
-            Text(
-                text = event.description,
-                fontSize = 14.sp,
-                color = WarmOffWhite.copy(alpha = 0.8f),
-                lineHeight = 19.sp
-            )
+@Composable
+fun AnnouncementCard(announcement: Announcement) {
+    var isPressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "scale"
+    )
 
-            Spacer(modifier = Modifier.height(14.dp))
+    val categoryColor = when (announcement.category) {
+        "Urgent" -> BlushPink
+        "Info" -> SkyBlue
+        "Warning" -> Color(0xFFFFB74D)
+        else -> GentleLavender
+    }
 
-            // Date, Time, Attendees
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = SoftCharcoal
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 4.dp
+        ),
+        onClick = {
+            isPressed = true
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Date
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = categoryColor.copy(alpha = 0.2f)
+                    ) {
                         Icon(
-                            Icons.Default.CalendarToday,
+                            imageVector = Icons.AutoMirrored.Filled.Announcement,
                             contentDescription = null,
-                            tint = SkyBlue,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = event.date,
-                            fontSize = 13.sp,
-                            color = WarmOffWhite.copy(alpha = 0.9f),
-                            fontWeight = FontWeight.Medium
+                            tint = categoryColor,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(24.dp)
                         )
                     }
-
-                    // Time
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.AccessTime,
-                            contentDescription = null,
-                            tint = BlushPink,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
                         Text(
-                            text = event.time,
-                            fontSize = 13.sp,
-                            color = WarmOffWhite.copy(alpha = 0.9f),
+                            text = announcement.title,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = WarmOffWhite
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = announcement.category,
+                            fontSize = 12.sp,
+                            color = categoryColor,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
 
-                // Attendees
+                // Priority Badge
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = SoftMintGreen.copy(alpha = 0.2f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Group,
-                            contentDescription = null,
-                            tint = SoftMintGreen,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${event.attendees}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SoftMintGreen
-                        )
+                    shape = RoundedCornerShape(12.dp),
+                    color = when (announcement.priority) {
+                        "High" -> BlushPink.copy(alpha = 0.2f)
+                        "Medium" -> SkyBlue.copy(alpha = 0.2f)
+                        else -> SoftMintGreen.copy(alpha = 0.2f)
                     }
+                ) {
+                    Text(
+                        text = announcement.priority,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = when (announcement.priority) {
+                            "High" -> BlushPink
+                            "Medium" -> SkyBlue
+                            else -> SoftMintGreen
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Join Button
-            Button(
-                onClick = { isJoined = !isJoined },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isJoined)
-                        event.color.copy(alpha = 0.3f)
-                    else
-                        event.color,
-                    contentColor = if (isJoined)
-                        WarmOffWhite
-                    else
-                        SoftCharcoal
-                ),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(
-                    if (isJoined) Icons.Default.Check else Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (isJoined) "Joined" else "Join Event",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-            }
+            Text(
+                text = announcement.message,
+                fontSize = 14.sp,
+                color = WarmOffWhite.copy(alpha = 0.8f),
+                lineHeight = 20.sp
+            )
         }
     }
 
