@@ -2,6 +2,7 @@ package com.example.sharesphere1.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,13 +14,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.sharesphere1.ui.components.AppHeader
+import com.example.sharesphere1.data.repository.MainRepository
+import com.example.sharesphere1.ui.screens.dialogs.*
 import com.example.sharesphere1.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -27,95 +32,189 @@ data class CreateOption(
     val icon: ImageVector,
     val title: String,
     val description: String,
-    val color: Color,
+    val gradient: List<Color>,
     val route: String
 )
 
 @Composable
 fun CreateScreen(
+    userId: Int,
+    mainRepository: MainRepository,
     onNavigate: (String) -> Unit = {}
 ) {
+    var showDialog by remember { mutableStateOf<String?>(null) }
+
     val createOptions = remember {
         listOf(
             CreateOption(
                 Icons.Default.Handshake,
                 "Lend an Item",
                 "Share what you have with neighbors",
-                SoftMintGreen,
-                "create_lend"
+                listOf(SoftMintGreen.copy(alpha = 0.3f), SoftMintGreen.copy(alpha = 0.1f)),
+                "lend_item"
             ),
             CreateOption(
                 Icons.Default.ShoppingCart,
                 "Request to Borrow",
                 "Find what you need nearby",
-                SkyBlue,
-                "create_borrow"
+                listOf(SkyBlue.copy(alpha = 0.3f), SkyBlue.copy(alpha = 0.1f)),
+                "borrow_request"
             ),
             CreateOption(
                 Icons.Default.Event,
                 "Create Event",
                 "Organize a community gathering",
-                BlushPink,
+                listOf(BlushPink.copy(alpha = 0.3f), BlushPink.copy(alpha = 0.1f)),
                 "create_event"
             ),
             CreateOption(
                 Icons.AutoMirrored.Filled.Announcement,
                 "Post Announcement",
                 "Share news with your community",
-                GentleLavender,
-                "create_announcement"
+                listOf(GentleLavender.copy(alpha = 0.3f), GentleLavender.copy(alpha = 0.1f)),
+                "announcement"
             )
         )
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
+            .background(PureBlack)
     ) {
-        AppHeader(
-            title = "Create",
-            subtitle = "What would you like to share?",
-            showNotifications = false
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .statusBarsPadding()
         ) {
-            createOptions.forEachIndexed { index, option ->
-                var isVisible by remember { mutableStateOf(false) }
-
-                LaunchedEffect(Unit) {
-                    delay(index * 100L)
-                    isVisible = true
-                }
-
-                AnimatedVisibility(
-                    visible = isVisible,
-                    enter = slideInVertically(
-                        initialOffsetY = { it / 2 },
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ) + fadeIn()
+            // Header with gradient
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.Transparent
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    GentleLavender.copy(alpha = 0.4f),
+                                    PureBlack
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    CreateOptionCard(
-                        option = option,
-                        onClick = { onNavigate(option.route) }
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = GentleLavender
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Create Something New",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = WarmOffWhite,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "Choose what you'd like to share",
+                            fontSize = 14.sp,
+                            color = WarmOffWhite.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
+
+            // Options
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                createOptions.forEachIndexed { index, option ->
+                    var isVisible by remember { mutableStateOf(false) }
+
+                    LaunchedEffect(Unit) {
+                        delay(index * 100L)
+                        isVisible = true
+                    }
+
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = slideInVertically(
+                            initialOffsetY = { it / 2 },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                        ) + fadeIn()
+                    ) {
+                        ImprovedCreateOptionCard(
+                            option = option,
+                            onClick = { showDialog = option.route }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(60.dp))
+            }
+        }
+    }
+
+    // Show dialogs based on selection
+    when (showDialog) {
+        "lend_item" -> {
+            CreateItemDialog(
+                userId = userId,
+                onDismiss = { showDialog = null },
+                onCreateItem = { item ->
+                    mainRepository.createItem(item)
+                }
+            )
+        }
+        "borrow_request" -> {
+            CreateBorrowRequestDialog(
+                userId = userId,
+                onDismiss = { showDialog = null },
+                onCreateRequest = { request ->
+                    mainRepository.createBorrowRequest(request)
+                }
+            )
+        }
+        "create_event" -> {
+            CreateEventDialog(
+                userId = userId,
+                onDismiss = { showDialog = null },
+                onCreateEvent = { event ->
+                    mainRepository.createEvent(event)
+                }
+            )
+        }
+        "announcement" -> {
+            CreateAnnouncementDialog(
+                userId = userId,
+                onDismiss = { showDialog = null },
+                onCreateAnnouncement = { announcement ->
+                    mainRepository.createAnnouncement(announcement)
+                }
+            )
         }
     }
 }
 
 @Composable
-fun CreateOptionCard(
+fun ImprovedCreateOptionCard(
     option: CreateOption,
     onClick: () -> Unit
 ) {
@@ -132,77 +231,96 @@ fun CreateOptionCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(120.dp)
+            .height(140.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = option.color.copy(alpha = 0.15f)
+            containerColor = Color.Transparent
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 4.dp,
-            pressedElevation = 2.dp
+            defaultElevation = 0.dp
         ),
         onClick = {
             isPressed = true
             onClick()
         }
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .background(
+                    Brush.horizontalGradient(
+                        colors = option.gradient
+                    )
+                )
+                .clip(RoundedCornerShape(24.dp))
         ) {
-            // Icon
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = option.color.copy(alpha = 0.3f),
-                modifier = Modifier.size(70.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                // Icon with glow effect
                 Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    option.gradient[0].copy(alpha = 0.6f),
+                                    option.gradient[0].copy(alpha = 0.2f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = option.icon,
                         contentDescription = option.title,
-                        tint = option.color.copy(alpha = 0.9f),
-                        modifier = Modifier.size(36.dp)
+                        tint = when (option.route) {
+                            "lend_item" -> SoftMintGreen
+                            "borrow_request" -> SkyBlue
+                            "create_event" -> BlushPink
+                            else -> GentleLavender
+                        },
+                        modifier = Modifier.size(40.dp)
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.width(20.dp))
+                Spacer(modifier = Modifier.width(20.dp))
 
-            // Text Content
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = option.title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SoftCharcoal
+                // Text Content
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = option.title,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WarmOffWhite
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = option.description,
+                        fontSize = 14.sp,
+                        color = WarmOffWhite.copy(alpha = 0.7f),
+                        lineHeight = 20.sp
+                    )
+                }
+
+                // Arrow with animation
+                Icon(
+                    imageVector = Icons.Default.ArrowForward,
+                    contentDescription = null,
+                    tint = WarmOffWhite.copy(alpha = 0.5f),
+                    modifier = Modifier.size(28.dp)
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = option.description,
-                    fontSize = 14.sp,
-                    color = SoftCharcoal.copy(alpha = 0.7f),
-                    lineHeight = 18.sp
-                )
             }
-
-            // Arrow
-            Icon(
-                imageVector = Icons.Default.ArrowForward,
-                contentDescription = null,
-                tint = option.color.copy(alpha = 0.6f),
-                modifier = Modifier.size(24.dp)
-            )
         }
     }
 

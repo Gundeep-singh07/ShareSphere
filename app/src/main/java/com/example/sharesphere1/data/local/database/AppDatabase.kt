@@ -4,17 +4,28 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import com.example.sharesphere1.data.local.database.dao.UserDao
-import com.example.sharesphere1.data.local.database.entities.User
+import com.example.sharesphere1.data.local.database.dao.*
+import com.example.sharesphere1.data.local.database.entities.*
 
 @Database(
-    entities = [User::class],
-    version = 1,
+    entities = [
+        User::class,
+        Item::class,
+        BorrowRequest::class,
+        Event::class,
+        Announcement::class,
+        EventParticipant::class
+    ],
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
-
     abstract fun userDao(): UserDao
+    abstract fun itemDao(): ItemDao
+    abstract fun borrowRequestDao(): BorrowRequestDao
+    abstract fun eventDao(): EventDao
+    abstract fun announcementDao(): AnnouncementDao
+    abstract fun eventParticipantDao(): EventParticipantDao
 
     companion object {
         @Volatile

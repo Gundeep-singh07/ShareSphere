@@ -2,10 +2,11 @@ package com.example.sharesphere1.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -17,91 +18,52 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.sharesphere1.data.local.database.entities.Item
+import com.example.sharesphere1.data.repository.MainRepository
 import com.example.sharesphere1.ui.components.AppHeader
 import com.example.sharesphere1.ui.theme.*
 import kotlinx.coroutines.delay
 
-data class BorrowItem(
-    val icon: ImageVector,
-    val title: String,
-    val owner: String,
-    val distance: String,
-    val category: String,
-    val color: Color,
-    val available: Boolean = true
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BorrowScreen(
+    userId: Int,
+    mainRepository: MainRepository,
     onNavigate: (String) -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
 
     val categories = remember {
-        listOf("All", "Tools", "Books", "Electronics", "Sports", "Kitchen")
+        listOf("All", "Tools", "Books", "Electronics", "Sports", "Kitchen", "Other")
     }
 
-    val borrowItems = remember {
-        listOf(
-            BorrowItem(
-                Icons.Default.Build,
-                "Power Drill",
-                "John D.",
-                "0.5 km",
-                "Tools",
-                SkyBlue
-            ),
-            BorrowItem(
-                Icons.Default.MenuBook,
-                "The Great Gatsby",
-                "Sarah M.",
-                "1.2 km",
-                "Books",
-                SoftMintGreen
-            ),
-            BorrowItem(
-                Icons.Default.Camera,
-                "DSLR Camera",
-                "Mike R.",
-                "0.8 km",
-                "Electronics",
-                GentleLavender
-            ),
-            BorrowItem(
-                Icons.Default.SportsBasketball,
-                "Basketball",
-                "Tom H.",
-                "1.5 km",
-                "Sports",
-                BlushPink
-            ),
-            BorrowItem(
-                Icons.Default.Blender,
-                "Stand Mixer",
-                "Emma W.",
-                "0.3 km",
-                "Kitchen",
-                PeachBg,
-                available = false
-            ),
-            BorrowItem(
-                Icons.Default.Handyman,
-                "Ladder",
-                "Chris P.",
-                "2.1 km",
-                "Tools",
-                SkyBlue
-            )
-        )
+    // Get items from database
+    val allItems by if (selectedCategory == "All") {
+        mainRepository.getAvailableItems(userId).collectAsState(initial = emptyList())
+    } else {
+        mainRepository.getItemsByCategory(selectedCategory, userId).collectAsState(initial = emptyList())
+    }
+
+    // Filter by search query
+    val filteredItems = remember(allItems, searchQuery) {
+        if (searchQuery.isEmpty()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.title.contains(searchQuery, ignoreCase = true) ||
+                        it.description.contains(searchQuery, ignoreCase = true)
+            }
+        }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(PureBlack)
             .statusBarsPadding()
     ) {
         AppHeader(
@@ -159,8 +121,7 @@ fun BorrowScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(categories.size) { index ->
-                    val category = categories[index]
+                items(categories) { category ->
                     CategoryChip(
                         text = category,
                         isSelected = selectedCategory == category,
@@ -170,38 +131,68 @@ fun BorrowScreen(
             }
 
             // Items List
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                val filteredItems = borrowItems.filter {
-                    (selectedCategory == "All" || it.category == selectedCategory) &&
-                            (searchQuery.isEmpty() || it.title.contains(searchQuery, ignoreCase = true))
-                }
-
-                itemsIndexed(filteredItems) { index, item ->
-                    var isVisible by remember { mutableStateOf(false) }
-
-                    LaunchedEffect(selectedCategory, searchQuery) {
-                        delay(index * 50L)
-                        isVisible = true
-                    }
-
-                    AnimatedVisibility(
-                        visible = isVisible,
-                        enter = slideInHorizontally(
-                            initialOffsetX = { it },
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            )
-                        ) + fadeIn()
+            if (filteredItems.isEmpty()) {
+                // Empty State
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        BorrowItemCard(
-                            item = item,
-                            onClick = { /* Handle item click */ }
+                        Icon(
+                            imageVector = Icons.Default.SearchOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(80.dp),
+                            tint = WarmOffWhite.copy(alpha = 0.3f)
                         )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "No items found",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = WarmOffWhite.copy(alpha = 0.7f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Try adjusting your search or category",
+                            fontSize = 14.sp,
+                            color = WarmOffWhite.copy(alpha = 0.5f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(filteredItems) { item ->
+                        var isVisible by remember { mutableStateOf(false) }
+
+                        LaunchedEffect(selectedCategory, searchQuery) {
+                            delay(50L)
+                            isVisible = true
+                        }
+
+                        AnimatedVisibility(
+                            visible = isVisible,
+                            enter = slideInHorizontally(
+                                initialOffsetX = { it },
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            ) + fadeIn()
+                        ) {
+                            BorrowItemCard(
+                                item = item,
+                                onClick = { /* Handle item click */ }
+                            )
+                        }
                     }
                 }
             }
@@ -253,7 +244,7 @@ fun CategoryChip(
 
 @Composable
 fun BorrowItemCard(
-    item: BorrowItem,
+    item: Item,
     onClick: () -> Unit
 ) {
     var isPressed by remember { mutableStateOf(false) }
@@ -262,6 +253,24 @@ fun BorrowItemCard(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "card_scale"
     )
+
+    val categoryColor = when (item.category) {
+        "Tools" -> SkyBlue
+        "Books" -> SoftMintGreen
+        "Electronics" -> GentleLavender
+        "Sports" -> BlushPink
+        "Kitchen" -> PeachBg
+        else -> WarmOffWhite
+    }
+
+    val categoryIcon = when (item.category) {
+        "Tools" -> Icons.Default.Build
+        "Books" -> Icons.Default.MenuBook
+        "Electronics" -> Icons.Default.Laptop
+        "Sports" -> Icons.Default.SportsBasketball
+        "Kitchen" -> Icons.Default.Blender
+        else -> Icons.Default.Category
+    }
 
     Card(
         modifier = Modifier
@@ -278,7 +287,7 @@ fun BorrowItemCard(
             defaultElevation = 4.dp
         ),
         onClick = {
-            if (item.available) {
+            if (item.isAvailable) {
                 isPressed = true
                 onClick()
             }
@@ -293,7 +302,7 @@ fun BorrowItemCard(
             // Icon
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = item.color.copy(alpha = 0.2f),
+                color = categoryColor.copy(alpha = 0.2f),
                 modifier = Modifier.size(64.dp)
             ) {
                 Box(
@@ -301,9 +310,9 @@ fun BorrowItemCard(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Icon(
-                        imageVector = item.icon,
+                        imageVector = categoryIcon,
                         contentDescription = item.title,
-                        tint = item.color.copy(alpha = 0.9f),
+                        tint = categoryColor.copy(alpha = 0.9f),
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -322,32 +331,30 @@ fun BorrowItemCard(
                     color = WarmOffWhite
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+
+                if (item.description.isNotEmpty()) {
+                    Text(
+                        text = item.description,
+                        fontSize = 13.sp,
+                        color = WarmOffWhite.copy(alpha = 0.6f),
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Default.Person,
+                        Icons.Default.Category,
                         contentDescription = null,
-                        tint = GentleLavender,
+                        tint = categoryColor,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = item.owner,
-                        fontSize = 13.sp,
-                        color = WarmOffWhite.copy(alpha = 0.7f)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Icon(
-                        Icons.Default.LocationOn,
-                        contentDescription = null,
-                        tint = BlushPink,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = item.distance,
-                        fontSize = 13.sp,
+                        text = item.category,
+                        fontSize = 12.sp,
                         color = WarmOffWhite.copy(alpha = 0.7f)
                     )
                 }
@@ -356,17 +363,17 @@ fun BorrowItemCard(
             // Status Badge
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (item.available)
+                color = if (item.isAvailable)
                     SoftMintGreen.copy(alpha = 0.2f)
                 else
                     BlushPink.copy(alpha = 0.2f),
                 modifier = Modifier.padding(start = 8.dp)
             ) {
                 Text(
-                    text = if (item.available) "Available" else "In Use",
+                    text = if (item.isAvailable) "Available" else "In Use",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (item.available) SoftMintGreen else BlushPink,
+                    color = if (item.isAvailable) SoftMintGreen else BlushPink,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }

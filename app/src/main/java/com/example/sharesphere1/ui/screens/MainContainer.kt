@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.sharesphere1.data.local.database.entities.User
 import com.example.sharesphere1.data.repository.AuthRepository
+import com.example.sharesphere1.data.repository.MainRepository
 import com.example.sharesphere1.ui.components.BottomNavigationBar
 import com.example.sharesphere1.ui.theme.PureBlack
 import kotlinx.coroutines.launch
@@ -25,15 +26,18 @@ import kotlinx.coroutines.launch
 fun MainContainer(
     userName: String = "Alex",
     onLogout: () -> Unit = {},
-    authRepository: AuthRepository
+    authRepository: AuthRepository,
+    mainRepository: MainRepository
 ) {
     var currentRoute by remember { mutableStateOf("home") }
     var currentUser by remember { mutableStateOf<User?>(null) }
+    var userId by remember { mutableStateOf(1) }
     val scope = rememberCoroutineScope()
 
     // Load current user data
     LaunchedEffect(Unit) {
         currentUser = authRepository.getCurrentUser()
+        userId = currentUser?.id ?: 1
     }
 
     Scaffold(
@@ -63,12 +67,18 @@ fun MainContainer(
                         onNavigate = { currentRoute = it }
                     )
                     "borrow" -> BorrowScreen(
+                        userId = userId,
+                        mainRepository = mainRepository,
                         onNavigate = { currentRoute = it }
                     )
                     "create" -> CreateScreen(
+                        userId = userId,
+                        mainRepository = mainRepository,
                         onNavigate = { currentRoute = it }
                     )
                     "lend" -> LendScreen(
+                        userId = userId,
+                        mainRepository = mainRepository,
                         onNavigate = { currentRoute = it }
                     )
                     "community" -> CommunityScreen(
@@ -93,7 +103,6 @@ fun MainContainer(
                                 onUpdateProfile = { name, password ->
                                     authRepository.updateProfile(name, password).also {
                                         if (it.isSuccess) {
-                                            // Reload user data
                                             scope.launch {
                                                 currentUser = authRepository.getCurrentUser()
                                             }

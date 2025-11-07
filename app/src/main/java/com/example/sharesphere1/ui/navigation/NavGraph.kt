@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.sharesphere1.data.repository.AuthRepository
+import com.example.sharesphere1.data.repository.MainRepository
 import com.example.sharesphere1.ui.screens.*
 
 sealed class Screen(val route: String) {
@@ -19,6 +20,7 @@ sealed class Screen(val route: String) {
 fun NavGraph(
     navController: NavHostController = rememberNavController(),
     authRepository: AuthRepository,
+    mainRepository: MainRepository,
     startDestination: String = Screen.Welcome.route,
     userName: String,
     onLogout: () -> Unit
@@ -90,7 +92,8 @@ fun NavGraph(
                         popUpTo(0) { inclusive = true }
                     }
                 },
-                authRepository = authRepository
+                authRepository = authRepository,
+                mainRepository = mainRepository
             )
         }
     }

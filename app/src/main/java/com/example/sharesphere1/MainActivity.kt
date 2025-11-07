@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import com.example.sharesphere1.data.local.database.AppDatabase
 import com.example.sharesphere1.data.local.preferences.UserPreferences
 import com.example.sharesphere1.data.repository.AuthRepository
+import com.example.sharesphere1.data.repository.MainRepository
 import com.example.sharesphere1.ui.navigation.NavGraph
 import com.example.sharesphere1.ui.navigation.Screen
 import com.example.sharesphere1.ui.theme.ShareSphereTheme
@@ -21,14 +22,24 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var authRepository: AuthRepository
+    private lateinit var mainRepository: MainRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Initialize Database and Repository
+        // Initialize Database
         val database = AppDatabase.getDatabase(applicationContext)
         val userPreferences = UserPreferences(applicationContext)
+
+        // Initialize Repositories
         authRepository = AuthRepository(database.userDao(), userPreferences)
+        mainRepository = MainRepository(
+            itemDao = database.itemDao(),
+            borrowRequestDao = database.borrowRequestDao(),
+            eventDao = database.eventDao(),
+            announcementDao = database.announcementDao(),
+            eventParticipantDao = database.eventParticipantDao()
+        )
 
         setContent {
             ShareSphereTheme {
@@ -42,7 +53,8 @@ class MainActivity : ComponentActivity() {
 
                     NavGraph(
                         authRepository = authRepository,
-                        startDestination = if (isLoggedIn) Screen.Main.route else Screen.Welcome.route, // Changed from Screen.Home to Screen.Main
+                        mainRepository = mainRepository,
+                        startDestination = if (isLoggedIn) Screen.Main.route else Screen.Welcome.route,
                         userName = userName,
                         onLogout = {
                             CoroutineScope(Dispatchers.IO).launch {
