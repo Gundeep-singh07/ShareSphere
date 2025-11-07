@@ -1,41 +1,56 @@
 package com.example.sharesphere1.ui.screens
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.example.sharesphere1.data.local.database.entities.User
+import com.example.sharesphere1.data.repository.AuthRepository
 import com.example.sharesphere1.ui.components.BottomNavigationBar
-import com.example.sharesphere1.ui.theme.*
+import com.example.sharesphere1.ui.theme.PureBlack
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainContainer(
     userName: String = "Alex",
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    authRepository: AuthRepository
 ) {
     var currentRoute by remember { mutableStateOf("home") }
+    var currentUser by remember { mutableStateOf<User?>(null) }
+    val scope = rememberCoroutineScope()
+
+    // Load current user data
+    LaunchedEffect(Unit) {
+        currentUser = authRepository.getCurrentUser()
+    }
 
     Scaffold(
         bottomBar = {
-            // Show bottom nav only for main screens
-            if (currentRoute in listOf("home", "borrow", "create", "lend", "community")) {
-                BottomNavigationBar(
-                    selectedRoute = currentRoute,
-                    onNavigate = { route -> currentRoute = route }
-                )
-            }
+            BottomNavigationBar(
+                selectedRoute = currentRoute,
+                onNavigate = { route -> currentRoute = route }
+            )
         },
-        containerColor = PureBlack // Black background
+        containerColor = PureBlack
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PureBlack) // Ensure background is black
+                .background(PureBlack)
                 .padding(paddingValues)
         ) {
-            // Screen transitions with crossfade
             Crossfade(
                 targetState = currentRoute,
                 animationSpec = tween(300),
@@ -59,16 +74,39 @@ fun MainContainer(
                     "community" -> CommunityScreen(
                         onNavigate = { currentRoute = it }
                     )
+                    "messages" -> MessagesScreen(
+                        onNavigate = { currentRoute = it }
+                    )
+                    "notifications" -> NotificationsScreen(
+                        onNavigate = { currentRoute = it }
+                    )
                     "profile" -> ProfileScreen(
                         userName = userName,
                         onNavigate = { currentRoute = it },
                         onLogout = onLogout
                     )
+                    "edit_profile" -> {
+                        if (currentUser != null) {
+                            EditProfileScreen(
+                                currentUser = currentUser!!,
+                                onNavigate = { currentRoute = it },
+                                onUpdateProfile = { name, password ->
+                                    authRepository.updateProfile(name, password).also {
+                                        if (it.isSuccess) {
+                                            // Reload user data
+                                            scope.launch {
+                                                currentUser = authRepository.getCurrentUser()
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
                     "settings" -> SettingsScreen(
                         onNavigate = { currentRoute = it },
                         onBack = { currentRoute = "profile" }
                     )
-                    // Add more routes as needed
                     else -> HomeScreen(
                         userName = userName,
                         onLogout = onLogout,

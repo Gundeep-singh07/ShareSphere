@@ -18,14 +18,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.sharesphere1.ui.theme.*
-
 data class NavItem(
     val route: String,
     val icon: ImageVector,
     val label: String,
     val isSpecial: Boolean = false
 )
-
 @Composable
 fun BottomNavigationBar(
     selectedRoute: String,
@@ -44,9 +42,7 @@ fun BottomNavigationBar(
             NavItem("settings", Icons.Default.Settings, "Settings")
         )
     }
-
     val scrollState = rememberScrollState()
-
     Surface(
         color = DeepCharcoal,
         tonalElevation = 12.dp,
@@ -80,7 +76,6 @@ fun BottomNavigationBar(
                         ),
                         label = "scale_${item.route}"
                     )
-
                     if (item.isSpecial) {
                         // Special Create Button
                         Spacer(modifier = Modifier.width(8.dp))

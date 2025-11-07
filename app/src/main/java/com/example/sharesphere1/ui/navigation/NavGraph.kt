@@ -12,7 +12,7 @@ sealed class Screen(val route: String) {
     object Welcome : Screen("welcome")
     object Login : Screen("login")
     object Signup : Screen("signup")
-    object Main : Screen("main") // Changed from Home to Main
+    object Main : Screen("main")
 }
 
 @Composable
@@ -46,7 +46,7 @@ fun NavGraph(
         composable(Screen.Login.route) {
             LoginScreen(
                 onLoginSuccess = {
-                    navController.navigate(Screen.Main.route) { // Navigate to Main instead of Home
+                    navController.navigate(Screen.Main.route) {
                         popUpTo(Screen.Welcome.route) { inclusive = true }
                     }
                 },
@@ -65,7 +65,7 @@ fun NavGraph(
         composable(Screen.Signup.route) {
             SignupScreen(
                 onSignupSuccess = {
-                    navController.navigate(Screen.Main.route) { // Navigate to Main instead of Home
+                    navController.navigate(Screen.Main.route) {
                         popUpTo(Screen.Welcome.route) { inclusive = true }
                     }
                 },
@@ -89,7 +89,8 @@ fun NavGraph(
                     navController.navigate(Screen.Welcome.route) {
                         popUpTo(0) { inclusive = true }
                     }
-                }
+                },
+                authRepository = authRepository
             )
         }
     }

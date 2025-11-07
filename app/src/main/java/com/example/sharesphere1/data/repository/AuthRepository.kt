@@ -4,12 +4,12 @@ import com.example.sharesphere1.data.local.database.dao.UserDao
 import com.example.sharesphere1.data.local.database.entities.User
 import com.example.sharesphere1.data.local.preferences.UserPreferences
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class AuthRepository(
     private val userDao: UserDao,
     private val userPreferences: UserPreferences
 ) {
-
     // Login
     suspend fun login(email: String, password: String): Result<User> {
         return try {
@@ -62,6 +62,51 @@ class AuthRepository(
         }
     }
 
+    // Update Profile
+    suspend fun updateProfile(name: String, password: String): Result<Unit> {
+        return try {
+            val userId = userPreferences.userId.first()
+            val user = userDao.getUserById(userId)
+
+            if (user == null) {
+                return Result.failure(Exception("User not found"))
+            }
+
+            // Validate inputs
+            if (name.isBlank()) {
+                return Result.failure(Exception("Name cannot be empty"))
+            }
+            if (password.length < 6) {
+                return Result.failure(Exception("Password must be at least 6 characters"))
+            }
+
+            // Update user
+            val updatedUser = user.copy(
+                name = name.trim(),
+                password = password
+            )
+
+            userDao.updateUser(updatedUser)
+
+            // Update preferences with new name
+            userPreferences.saveLoginState(updatedUser.id, updatedUser.email, updatedUser.name)
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Get Current User
+    suspend fun getCurrentUser(): User? {
+        return try {
+            val userId = userPreferences.userId.first()
+            userDao.getUserById(userId)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     // Logout
     suspend fun logout() {
         userPreferences.clearLoginState()
@@ -69,8 +114,6 @@ class AuthRepository(
 
     // Check if logged in
     val isLoggedIn: Flow<Boolean> = userPreferences.isLoggedIn
-
     val currentUserId: Flow<Int> = userPreferences.userId
-
     val currentUserName: Flow<String> = userPreferences.userName
 }
